@@ -25,15 +25,16 @@ export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['automations', 'list'],
     summary: 'List scheduled Orca automations',
-    usage: 'orca automations list [--bot <name>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'bot'],
+    usage: 'orca automations list [--bot <name>] [--all] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'bot', 'all'],
     notes: [
       '--bot <name> keeps only the automations that bot owns; an unknown or empty name is refused, never the full list.'
     ],
     examples: [
       'orca automations list',
       'orca automations list --json',
-      'orca automations list --bot Ranger --json'
+      'orca automations list --bot Ranger --json',
+      'orca automations list --all'
     ]
   },
   {

@@ -165,7 +165,8 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
     for: '--for exit|tui-idle    Wait condition to satisfy'
   },
   'automations list': {
-    bot: "--bot <name>           List only this bot's automations (id or name, any case)"
+    bot: "--bot <name>           List only this bot's automations (id or name, any case)",
+    all: "--all                  From a bot's chat, also list automations that are not that bot's"
   },
   'automations watch-pr': {
     for: '--for <length>         Deadline this long from now, like 45m, 2h or 1h30m, up to a year (default 2h; not with --by)'

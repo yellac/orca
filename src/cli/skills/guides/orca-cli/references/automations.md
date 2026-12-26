@@ -34,6 +34,8 @@ Use `--extra-agent-args="--model opus --effort high --add-dir docs"` to add argu
 
 ## Bot automations and events
 
+From a bot's chat, `automations list` shows only that bot's (`--all` for every one), and `edit` and `remove` refuse another bot's.
+
 A bot's automation names the bot instead of a provider and place, and can start on an event as well as (or instead of) a schedule, or once at a time (a reminder):
 
 ```text

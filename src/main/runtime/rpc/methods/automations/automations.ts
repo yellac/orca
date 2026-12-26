@@ -12,6 +12,7 @@ import {
   AutomationCreate,
   AutomationId,
   AutomationList,
+  AutomationRemoval,
   AutomationRunCancel,
   AutomationRunNow,
   AutomationRuns,
@@ -26,6 +27,7 @@ import {
   targetInCallerChat,
   withCallerHome
 } from './runs-in-caller-chat'
+import { assertNotAnotherBots, listedForCaller } from './bot-own-automations'
 import type { Automation } from '../../../../../shared/automations/automation-definition'
 import { onceClaimed } from '../../../../../shared/automation-once'
 
@@ -87,7 +89,19 @@ export const AUTOMATION_METHODS = [
     params: AutomationList,
     // The projection retains `automations`, so old clients ignore the added owner metadata.
     handler: (params, context) => {
-      const listed = context.runtime.listAutomationsForScope(params)
+      const all = context.runtime.listAutomationsForScope(params)
+      const { automations, notShown } = listedForCaller(
+        all.automations,
+        params.callerSessionId,
+        context
+      )
+      const shown = new Set(automations.map((entry) => entry.id))
+      const listed = {
+        ...all,
+        automations,
+        ...(all.items ? { items: all.items.filter((item) => shown.has(item.automationId)) } : {}),
+        ...(notShown > 0 ? { notShown } : {})
+      }
       const fired = firedWaits(context.runtime, listed.automations)
       return {
         ...listed,
@@ -159,6 +173,7 @@ export const AUTOMATION_METHODS = [
       const expectedOwner = mutationOwner(params.id, params.expectedOwner, context)
       const current = context.runtime.showAutomation(params.id, expectedOwner)
       assertBotGroupRoomAutomationCaller(current.bot, caller, context)
+      assertNotAnotherBots(current, params.callerSessionId, context)
       const automation = await context.runtime.updateAutomation(params.id, params.updates, {
         expectedOwner,
         destination: params.destination,
@@ -173,13 +188,16 @@ export const AUTOMATION_METHODS = [
     name: 'automation.delete',
     permission: 'workspace',
     share: 'not-shared',
-    params: AutomationId,
-    handler: (params, context) =>
-      deleteAutomationRecordingCancelledWait(
-        context.runtime,
-        params.id,
-        mutationOwner(params.id, params.expectedOwner, context)
-      )
+    params: AutomationRemoval,
+    handler: (params, context) => {
+      const expectedOwner = mutationOwner(params.id, params.expectedOwner, context)
+      // Only a calling chat can be refused, so no other caller reads the automation first.
+      if (params.callerSessionId) {
+        const current = context.runtime.showAutomation(params.id, expectedOwner)
+        assertNotAnotherBots(current, params.callerSessionId, context)
+      }
+      return deleteAutomationRecordingCancelledWait(context.runtime, params.id, expectedOwner)
+    }
   }),
   defineMethod({
     name: 'automation.runNow',

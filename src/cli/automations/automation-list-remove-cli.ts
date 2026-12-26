@@ -11,6 +11,7 @@ import {
   type AutomationListPayload,
   type AutomationShowPayload
 } from './automation-format'
+import { callerChat } from './automation-caller-chat'
 import { withWontFire } from './automation-event-triggers-cli'
 
 type Client = HandlerContext['client']
@@ -26,10 +27,15 @@ type AutomationRemoved = {
 
 async function listAutomations(
   client: Client,
-  botSelector: string | undefined
+  botSelector: string | undefined,
+  all: boolean
 ): Promise<RuntimeRpcSuccess<AutomationListPayload>> {
   const botId = botSelector ? (await findBot(client, botSelector)).id : undefined
-  const listed = await client.call<AutomationListPayload>('automation.list')
+  // From a bot's chat the host lists only its own; `--bot` and `--all` ask past that.
+  const listed = await client.call<AutomationListPayload>(
+    'automation.list',
+    botId || all || client.isRemote ? undefined : callerChat()
+  )
   return botId ? { ...listed, result: automationsOfBot(listed.result, botId) } : listed
 }
 
@@ -72,7 +78,11 @@ function formatAutomationRemoved(result: AutomationRemoved): string {
 
 export const AUTOMATION_LIST_REMOVE_HANDLERS: Record<string, CommandHandler> = {
   'automations list': async ({ flags, client, json }) => {
-    const listed = await listAutomations(client, getPresentStringFlag(flags, 'bot'))
+    const listed = await listAutomations(
+      client,
+      getPresentStringFlag(flags, 'bot'),
+      flags.has('all')
+    )
     printAutomationResult(await withWontFire(client, listed), json, formatAutomationList)
   },
   'automations remove': async ({ flags, client, json }) => {
@@ -83,7 +93,8 @@ export const AUTOMATION_LIST_REMOVE_HANDLERS: Record<string, CommandHandler> = {
     const described = await describeAutomation(client, automation)
     const result = await client.call<AutomationRemoved>('automation.delete', {
       id,
-      ...(expectedOwner ? { expectedOwner } : {})
+      ...(expectedOwner ? { expectedOwner } : {}),
+      ...(client.isRemote ? {} : callerChat())
     })
     printResult(
       { ...result, result: { ...result.result, ...described } },

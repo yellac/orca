@@ -148,6 +148,8 @@ Keyboard navigation also works across the automation details: press **Enter** to
 
 Use `edit` to change the name, prompt, provider, target, schedule, or enabled state. `remove` deletes an automation and its run history, and its confirmation names the automation and the bot that owns it. Use `list --bot <botName>` to see only one bot's automations before you remove one.
 
+From a bot's chat, `orca automations list` shows only that bot's automations (add `--all` for every one), and `edit` and `remove` refuse another bot's. Your own terminal and the desktop app are not limited.
+
 ## Run on demand
 
 After creating an automation, trigger it manually to check the prompt and target before waiting for the next scheduled time:

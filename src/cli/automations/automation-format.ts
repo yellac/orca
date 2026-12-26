@@ -36,6 +36,8 @@ export type AutomationListPayload = {
   wontFire?: Record<string, string>
   /** Waits whose one run has started; an older host sends none. */
   firedWaits?: string[]
+  /** Other bots' and project automations, left out for a calling bot. */
+  notShown?: number
 }
 
 export type AutomationShowPayload = {
@@ -142,12 +144,15 @@ function formatListItemSelector(item: AutomationListItem): string {
 }
 
 export function formatAutomationList(result: AutomationListPayload): string {
+  const more = result.notShown
+    ? `${result.notShown} not shown, as they are not this bot's: --all lists every one.`
+    : undefined
   if (result.automations.length === 0) {
-    return 'No automations found.'
+    return ['No automations found.', more].filter(Boolean).join('\n')
   }
   const hosts = new Map(result.items?.map((item) => [item.automationId, item]) ?? [])
   const fired = new Set(result.firedWaits)
-  return result.automations
+  const rows = result.automations
     .map((automation) => {
       const status = fired.has(automation.id)
         ? 'fired (removed when its run finishes)'
@@ -161,6 +166,7 @@ export function formatAutomationList(result: AutomationListPayload): string {
       return `${automation.id}  ${columnField(automation.name)}  ${automation.agentId}  ${status}\n${formatWhen(automation)}${inChat ? `\n${inChat}` : ''}${wontFire ? `\n${wontFire}` : ''}${host}`
     })
     .join('\n\n')
+  return more ? `${rows}\n\n${more}` : rows
 }
 
 export function formatAutomationShow(result: AutomationShowPayload): string {

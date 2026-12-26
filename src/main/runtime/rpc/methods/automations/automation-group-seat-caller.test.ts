@@ -191,6 +191,7 @@ describe('group room seat automation caller authorization', () => {
         return next
       }
     )
+    const deleteAutomation = vi.fn(async (id: string) => ({ removed: saved.delete(id), id }))
     const dispatcher = groupRoomDispatcher({
       showAutomation: (id: string) => {
         const found = saved.get(id)
@@ -200,7 +201,9 @@ describe('group room seat automation caller authorization', () => {
         return found
       },
       createAutomation,
-      updateAutomation
+      updateAutomation,
+      deleteAutomation,
+      inAutomationLane: (_id: string, work: () => Promise<unknown>) => work()
     })
     const create = (
       params: {
@@ -251,7 +254,12 @@ describe('group room seat automation caller authorization', () => {
         },
         options
       )
-    return { create, update, createAutomation, updateAutomation }
+    const remove = (params: { id: string; callerSessionId?: string }) =>
+      dispatcher.dispatch(
+        { id: 'req-remove', authToken: 'test', method: 'automation.delete', params },
+        { caller: { kind: 'local-cli' } }
+      )
+    return { create, update, remove, createAutomation, updateAutomation, deleteAutomation }
   }
 
   const unauthorizedCallers: readonly {
@@ -457,7 +465,7 @@ describe('group room seat automation caller authorization', () => {
     for (const id of ['home-1', 'side-1', 'new-1']) {
       expect(
         await update(
-          { id, updates: { prompt: 'Routine edit' }, callerSessionId: BOT_A_HOME },
+          { id, updates: { prompt: 'Routine edit' }, callerSessionId: BOT_B_HOME },
           { caller: { kind: 'local-cli' } }
         )
       ).toMatchObject({ ok: true })
@@ -471,6 +479,31 @@ describe('group room seat automation caller authorization', () => {
     ).toMatchObject({
       ok: false,
       error: { message: 'Automation not found.' }
+    })
+  })
+
+  it("refuses a bot chat removing or editing another bot's automation", async () => {
+    const { update, remove, updateAutomation, deleteAutomation } = setup([
+      savedAutomation('home-1', HOME_B_TARGET)
+    ])
+    const refused = {
+      ok: false,
+      error: { code: 'invalid_argument', message: expect.stringContaining('the bot beta') }
+    }
+
+    expect(await remove({ id: 'home-1', callerSessionId: BOT_A_HOME })).toMatchObject(refused)
+    expect(
+      await update(
+        { id: 'home-1', updates: { prompt: 'Taken over' }, callerSessionId: BOT_A_HOME },
+        { caller: { kind: 'local-cli' } }
+      )
+    ).toMatchObject(refused)
+    expect(deleteAutomation).not.toHaveBeenCalled()
+    expect(updateAutomation).not.toHaveBeenCalled()
+
+    expect(await remove({ id: 'home-1', callerSessionId: BOT_B_HOME })).toMatchObject({
+      ok: true,
+      result: { removed: true }
     })
   })
 

@@ -199,13 +199,21 @@ export const ListScopeSelector = lazyZodSchema(() =>
 
 /** An omitted selector is the legacy request; old clients keep the authority's complete list. */
 export const AutomationList = lazyZodSchema(() =>
-  z.object({ selector: ListScopeSelector.optional() })
+  z.object({ selector: ListScopeSelector.optional(), callerSessionId: OptionalString })
 )
 
 export const AutomationId = lazyZodSchema(() =>
   z.object({
     id: requiredString('Missing automation id'),
     expectedOwner: ExpectedOwner
+  })
+)
+
+export const AutomationRemoval = lazyZodSchema(() =>
+  z.object({
+    id: requiredString('Missing automation id'),
+    expectedOwner: ExpectedOwner,
+    callerSessionId: OptionalString
   })
 )
 
